@@ -130,8 +130,11 @@ function BoardAnalysis() {
   const [, setReportModalOpen] = useAtom(currentReportModalOpenAtom);
   const practiceTabSelected = useAtomValue(currentPracticeTabAtom);
   const isRepertoire = tabFile?.metadata.type === "repertoire";
-  const practicing = currentTabSelected === "practice" && practiceTabSelected === "train";
   const practiceState = useAtomValue(practiceStateAtom);
+  const practicing =
+    currentTabSelected === "practice" &&
+    practiceTabSelected === "train" &&
+    practiceState.phase !== "idle";
   const isPracticeRating = practicing && practiceState.phase === "correct";
 
   const setPracticePath = useStore(store, (s) => s.setPracticePath);

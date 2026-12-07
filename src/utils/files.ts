@@ -90,7 +90,7 @@ export async function openFile(
     });
 
     if (fileInfo.metadata.type === "repertoire") {
-        store.set(tabFamily(id), "practice");
+        store.set(tabFamily(id), "analysis");
     }
 
     store.set(addRecentFileAtom, {

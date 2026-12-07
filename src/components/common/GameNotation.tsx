@@ -1,6 +1,8 @@
 import {
   ActionIcon,
+  Badge,
   Box,
+  Button,
   Divider,
   Group,
   Overlay,
@@ -10,15 +12,21 @@ import {
   Table,
   Text,
   Tooltip,
+  UnstyledButton,
+  useMantineTheme,
 } from "@mantine/core";
 import { useColorScheme } from "@mantine/hooks";
 import {
   IconArrowRight,
+  IconArrowsJoin,
   IconArrowsSplit,
   IconArticle,
   IconArticleOff,
+  IconBinaryTree,
+  IconChevronRight,
   IconEye,
   IconEyeOff,
+  IconFocus2,
   IconLayoutList,
   IconList,
   IconMinus,
@@ -27,7 +35,7 @@ import {
 import { INITIAL_FEN } from "chessops/fen";
 import equal from "fast-deep-equal";
 import { useAtom, useAtomValue } from "jotai";
-import React, { memo, useContext, useEffect, useRef, useState } from "react";
+import React, { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
@@ -37,20 +45,31 @@ import {
   currentInvisibleAtom,
   currentShowCommentsAtom,
   currentShowVariationsAtom,
+  focusedNotationViewAtom,
   moveNotationTypeAtom,
   tableViewAtom,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
+import { ANNOTATION_INFO, addPieceSymbol } from "@/utils/annotation";
+import { makeLan } from "@/utils/chess";
+import {
+  buildActivePath,
+  findCoveredTransposition,
+  formatMoveWithNumber,
+  getBranchVisualInfo,
+  pairActivePathMoves,
+  summarizeCommentPreview,
+} from "@/utils/focusedNotation";
 import { formatScore } from "@/utils/score";
 import { getNodeAtPath, type TreeNode } from "@/utils/treeReducer";
 import CompleteMoveCell from "./CompleteMoveCell";
 import styles from "./GameNotation.module.css";
 import OpeningName from "./OpeningName";
-import { makeLan } from "@/utils/chess";
 
 function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React.ReactNode }) {
   const store = useContext(TreeStateContext)!;
   const currentFen = useStore(store, (s) => s.currentNode().fen);
+  const positionKey = useStore(store, (s) => s.position.join(","));
   const copyPgn = useStore(store, (s) => s.copyPgn);
   const headers = useStore(store, (s) => s.headers);
   const rootComment = useStore(store, (s) => s.root.comment);
@@ -58,9 +77,17 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
   const viewport = useRef<HTMLDivElement>(null);
   const targetRef = useRef<HTMLSpanElement>(null);
 
+  const [invisibleValue, setInvisible] = useAtom(currentInvisibleAtom);
+  const invisible = topBar && invisibleValue;
+  const showComments = useAtomValue(currentShowCommentsAtom);
+  const [tableView] = useAtom(tableViewAtom);
+  const focusedViewValue = useAtomValue(focusedNotationViewAtom);
+  const focusedView = Boolean(topBar && focusedViewValue);
+  const colorScheme = useColorScheme();
+
   useEffect(() => {
     if (viewport.current) {
-      if (currentFen === INITIAL_FEN) {
+      if (focusedView || positionKey === "" || currentFen === INITIAL_FEN) {
         viewport.current.scrollTo({ top: 0, behavior: "auto" });
       } else if (targetRef.current) {
         const viewportEl = viewport.current;
@@ -74,14 +101,7 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
         });
       }
     }
-  }, [currentFen]);
-
-  const [invisibleValue, setInvisible] = useAtom(currentInvisibleAtom);
-  const invisible = topBar && invisibleValue;
-  const showVariations = useAtomValue(currentShowVariationsAtom);
-  const showComments = useAtomValue(currentShowCommentsAtom);
-  const [tableView, setTableView] = useAtom(tableViewAtom);
-  const colorScheme = useColorScheme();
+  }, [currentFen, positionKey, focusedView]);
 
   const keyMap = useAtomValue(keyMapAtom);
   useHotkeys(keyMap.TOGGLE_BLUR.keys, () => setInvisible((v) => !v));
@@ -111,12 +131,14 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
                     zIndex={2}
                   />
                 )}
-                {showComments && rootComment && (
+                {!focusedView && showComments && rootComment && (
                   <Box p="sm" fz="sm">
                     <Comment comment={rootComment} />
                   </Box>
                 )}
-                {tableView ? (
+                {focusedView ? (
+                  <FocusedNotation />
+                ) : tableView ? (
                   <TableNotation targetRef={targetRef} />
                 ) : (
                   <Box pt="md" px="sm">
@@ -149,43 +171,337 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
 
 function NotationHeader() {
   const { t } = useTranslation();
+  const store = useContext(TreeStateContext)!;
+  const root = useStore(store, (s) => s.root);
+  const position = useStore(store, (s) => s.position);
+  const moveNotationType = useAtomValue(moveNotationTypeAtom);
   const [invisible, setInvisible] = useAtom(currentInvisibleAtom);
   const [showComments, setShowComments] = useAtom(currentShowCommentsAtom);
   const [showVariations, setShowVariations] = useAtom(currentShowVariationsAtom);
   const [tableView, setTableView] = useAtom(tableViewAtom);
+  const [focusedView, setFocusedView] = useAtom(focusedNotationViewAtom);
+  const isTableActive = !focusedView && tableView;
+
+  const activeSummary = useMemo(() => buildActivePath(root, position), [root, position]);
+  const lastStep = activeSummary.steps[activeSummary.steps.length - 1];
+  const currentMoveBadge = useMemo(() => {
+    if (!lastStep) {
+      return `Start · ${activeSummary.turnToMove === "white" ? "White" : "Black"} to move`;
+    }
+    const rawMove =
+      (moveNotationType === "lan" ? makeLan(lastStep.node) : lastStep.node.san) ?? "";
+    const moveText = moveNotationType === "symbols" ? addPieceSymbol(rawMove) : rawMove;
+    const label = formatMoveWithNumber(lastStep.node.halfMoves, moveText);
+    const turnLabel = activeSummary.turnToMove === "white" ? "White" : "Black";
+    return `Move ${label} · ${turnLabel} to move`;
+  }, [lastStep, activeSummary.turnToMove, moveNotationType]);
+
   return (
     <Stack gap="xs" pt="xs">
-      <Group justify="space-between" px="sm">
-        <OpeningName />
-        <Group gap="sm">
+      <Group justify="space-between" px="sm" wrap="nowrap" gap="xs">
+        <Group gap="xs" wrap="wrap" style={{ minWidth: 0 }}>
+          <OpeningName />
+          {focusedView && !invisible && (
+            <Badge size="xs" variant="light" color="blue" radius="sm" style={{ flexShrink: 0 }}>
+              {currentMoveBadge}
+            </Badge>
+          )}
+        </Group>
+        <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+          <Tooltip
+            label={
+              focusedView
+                ? "Switch to full notation tree"
+                : "Focus view (current position & branches only)"
+            }
+          >
+            <ActionIcon
+              variant={focusedView ? "light" : "subtle"}
+              color={focusedView ? "blue" : undefined}
+              onClick={() => setFocusedView((v) => !v)}
+            >
+              {focusedView ? <IconFocus2 size="1rem" /> : <IconBinaryTree size="1rem" />}
+            </ActionIcon>
+          </Tooltip>
           <Tooltip label={invisible ? t("Notation.ShowMoves") : t("Notation.HideMoves")}>
-            <ActionIcon onClick={() => setInvisible((v) => !v)}>
+            <ActionIcon variant="subtle" onClick={() => setInvisible((v) => !v)}>
               {invisible ? <IconEyeOff size="1rem" /> : <IconEye size="1rem" />}
             </ActionIcon>
           </Tooltip>
-          <Tooltip label={tableView ? t("Notation.NormalView") : t("Notation.TableView")}>
-            <ActionIcon onClick={() => setTableView((v) => !v)}>
-              {tableView ? <IconList size="1rem" /> : <IconLayoutList size="1rem" />}
+          <Tooltip label={isTableActive ? t("Notation.NormalView") : t("Notation.TableView")}>
+            <ActionIcon
+              variant={isTableActive ? "light" : "subtle"}
+              onClick={() => {
+                if (focusedView) {
+                  setFocusedView(false);
+                  setTableView(true);
+                } else {
+                  setTableView((v) => !v);
+                }
+              }}
+            >
+              {isTableActive ? <IconList size="1rem" /> : <IconLayoutList size="1rem" />}
             </ActionIcon>
           </Tooltip>
-          <Tooltip label={showComments ? t("Notation.HideComments") : t("Notation.ShowComments")}>
-            <ActionIcon onClick={() => setShowComments((v) => !v)}>
-              {showComments ? <IconArticle size="1rem" /> : <IconArticleOff size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip
-            label={showVariations ? t("Notation.HideVariations") : t("Notation.ShowVariations")}
-          >
-            <ActionIcon onClick={() => setShowVariations((v) => !v)}>
-              {showVariations ? <IconArrowsSplit size="1rem" /> : <IconArrowRight size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
+          {!focusedView && (
+            <>
+              <Tooltip
+                label={showComments ? t("Notation.HideComments") : t("Notation.ShowComments")}
+              >
+                <ActionIcon variant="subtle" onClick={() => setShowComments((v) => !v)}>
+                  {showComments ? <IconArticle size="1rem" /> : <IconArticleOff size="1rem" />}
+                </ActionIcon>
+              </Tooltip>
+              <Tooltip
+                label={showVariations ? t("Notation.HideVariations") : t("Notation.ShowVariations")}
+              >
+                <ActionIcon variant="subtle" onClick={() => setShowVariations((v) => !v)}>
+                  {showVariations ? (
+                    <IconArrowsSplit size="1rem" />
+                  ) : (
+                    <IconArrowRight size="1rem" />
+                  )}
+                </ActionIcon>
+              </Tooltip>
+            </>
+          )}
         </Group>
       </Group>
       <Divider />
     </Stack>
   );
 }
+
+const FocusedNotation = memo(function FocusedNotation() {
+  const store = useContext(TreeStateContext)!;
+  const root = useStore(store, (s) => s.root);
+  const position = useStore(store, (s) => s.position);
+  const goToMove = useStore(store, (s) => s.goToMove);
+  const moveNotationType = useAtomValue(moveNotationTypeAtom);
+  const theme = useMantineTheme();
+
+  const { steps, resolvedPath, currentNode } = useMemo(
+    () => buildActivePath(root, position),
+    [root, position],
+  );
+  const movePairs = useMemo(() => pairActivePathMoves(steps), [steps]);
+  const transposition = useMemo(
+    () => findCoveredTransposition(root, currentNode, resolvedPath),
+    [root, currentNode, resolvedPath],
+  );
+
+  const formatNodeMove = (node: TreeNode) => {
+    const raw = (moveNotationType === "lan" ? makeLan(node) : node.san) ?? "";
+    return moveNotationType === "symbols" ? addPieceSymbol(raw) : raw;
+  };
+
+  const lastStep = steps[steps.length - 1];
+  const noteHeading = lastStep
+    ? `Position Note · After ${formatMoveWithNumber(
+        lastStep.node.halfMoves,
+        formatNodeMove(lastStep.node),
+      )}`
+    : "Repertoire Overview · Start Position";
+
+  const trimmedComment = currentNode.comment.trim();
+  const nextMoves = currentNode.children;
+
+  return (
+    <Stack gap="sm" p="sm">
+      <Paper withBorder p="xs" radius="sm">
+        <Group justify="space-between" mb={6}>
+          <Text fz="xs" fw={700} tt="uppercase" c="dimmed">
+            Current Line
+          </Text>
+          {steps.length > 0 && (
+            <UnstyledButton
+              className={styles.focusedMoveButton}
+              onClick={() => goToMove([])}
+              style={{ fontSize: "0.75rem", padding: "1px 6px" }}
+            >
+              Start
+            </UnstyledButton>
+          )}
+        </Group>
+        {movePairs.length === 0 ? (
+          <Text fz="xs" c="dimmed">
+            Starting position — drag a piece on the board or pick a move below.
+          </Text>
+        ) : (
+          <Group gap={4} wrap="wrap" align="center">
+            {movePairs.map((pair) => {
+              const whiteIsCurrent =
+                pair.white !== undefined && equal(pair.white.path, resolvedPath);
+              const blackIsCurrent =
+                pair.black !== undefined && equal(pair.black.path, resolvedPath);
+              const whiteAnnColor = pair.white?.node.annotations[0]
+                ? ANNOTATION_INFO[pair.white.node.annotations[0]]?.color
+                : undefined;
+              const blackAnnColor = pair.black?.node.annotations[0]
+                ? ANNOTATION_INFO[pair.black.node.annotations[0]]?.color
+                : undefined;
+
+              return (
+                <Group key={pair.moveNumber} gap={2} wrap="nowrap" mr={6}>
+                  <Text span fz="xs" fw={600} c="dimmed">
+                    {pair.moveNumber}.
+                  </Text>
+                  {pair.white ? (
+                    <UnstyledButton
+                      className={`${styles.focusedMoveButton} ${
+                        whiteIsCurrent ? styles.focusedMoveButtonActive : ""
+                      }`}
+                      onClick={() => goToMove(pair.white!.path)}
+                    >
+                      <span>{formatNodeMove(pair.white.node)}</span>
+                      {pair.white.node.annotations.length > 0 && (
+                        <Text
+                          span
+                          fw={700}
+                          c={whiteAnnColor && whiteAnnColor !== "gray" ? whiteAnnColor : undefined}
+                        >
+                          {pair.white.node.annotations.join("")}
+                        </Text>
+                      )}
+                    </UnstyledButton>
+                  ) : (
+                    <Text span fz="xs" c="dimmed">
+                      …
+                    </Text>
+                  )}
+                  {pair.black && (
+                    <UnstyledButton
+                      className={`${styles.focusedMoveButton} ${
+                        blackIsCurrent ? styles.focusedMoveButtonActive : ""
+                      }`}
+                      onClick={() => goToMove(pair.black!.path)}
+                    >
+                      <span>{formatNodeMove(pair.black.node)}</span>
+                      {pair.black.node.annotations.length > 0 && (
+                        <Text
+                          span
+                          fw={700}
+                          c={blackAnnColor && blackAnnColor !== "gray" ? blackAnnColor : undefined}
+                        >
+                          {pair.black.node.annotations.join("")}
+                        </Text>
+                      )}
+                    </UnstyledButton>
+                  )}
+                </Group>
+              );
+            })}
+          </Group>
+        )}
+      </Paper>
+
+      {trimmedComment.length > 0 && (
+        <Paper withBorder p="sm" radius="sm">
+          <Text fz="xs" fw={700} tt="uppercase" c="dimmed" mb={6}>
+            {noteHeading}
+          </Text>
+          <Box fz="sm" lh={1.55}>
+            <Comment comment={trimmedComment} />
+          </Box>
+        </Paper>
+      )}
+
+      {transposition && (
+        <Paper withBorder p="xs" radius="sm">
+          <Group justify="space-between" wrap="nowrap" gap="xs">
+            <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+              <IconArrowsJoin size="1rem" style={{ flexShrink: 0 }} />
+              <Text fz="xs" c="dimmed">
+                Same position is covered in another branch ({transposition.node.children.length}{" "}
+                {transposition.node.children.length === 1 ? "reply" : "replies"}).
+              </Text>
+            </Group>
+            <Button
+              size="compact-xs"
+              variant="light"
+              onClick={() => goToMove(transposition.path)}
+              style={{ flexShrink: 0 }}
+            >
+              Jump to branch
+            </Button>
+          </Group>
+        </Paper>
+      )}
+
+      <Stack gap={6}>
+        <Group justify="space-between">
+          <Text fz="xs" fw={700} tt="uppercase" c="dimmed">
+            {nextMoves.length > 0 ? `Next Moves (${nextMoves.length})` : "End of Line"}
+          </Text>
+          {nextMoves.length > 0 && (
+            <Text fz="xs" c="dimmed">
+              Click a branch or drag on the board
+            </Text>
+          )}
+        </Group>
+
+        {nextMoves.length === 0 ? (
+          <Text fz="xs" c="dimmed">
+            No further moves recorded here — drag any piece on the board to analyze freely.
+          </Text>
+        ) : (
+          <Stack gap={6}>
+            {nextMoves.map((child, idx) => {
+              const visual = getBranchVisualInfo(currentNode.shapes, child, idx);
+              const dotHex = theme.colors[visual.color]?.[6] ?? theme.colors.gray[6];
+              const moveLabel = formatMoveWithNumber(child.halfMoves, formatNodeMove(child));
+              const annColor = child.annotations[0]
+                ? ANNOTATION_INFO[child.annotations[0]]?.color
+                : undefined;
+              const preview = child.comment ? summarizeCommentPreview(child.comment) : "";
+
+              return (
+                <UnstyledButton
+                  key={`${child.fen}-${idx}`}
+                  className={styles.branchOptionButton}
+                  onClick={() => goToMove([...resolvedPath, idx])}
+                >
+                  <Group justify="space-between" wrap="nowrap" gap="xs">
+                    <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+                      <Box className={styles.branchDot} style={{ backgroundColor: dotHex }} />
+                      <Text fw={700} fz="sm" style={{ flexShrink: 0 }}>
+                        {moveLabel}
+                        {child.annotations.length > 0 && (
+                          <Text
+                            span
+                            fw={700}
+                            c={annColor && annColor !== "gray" ? annColor : undefined}
+                          >
+                            {child.annotations.join("")}
+                          </Text>
+                        )}
+                      </Text>
+                      <Badge
+                        size="xs"
+                        variant="light"
+                        color={visual.color}
+                        radius="sm"
+                        style={{ flexShrink: 0 }}
+                      >
+                        {visual.role}
+                      </Badge>
+                    </Group>
+                    <IconChevronRight size="0.95rem" opacity={0.5} style={{ flexShrink: 0 }} />
+                  </Group>
+                  {preview && (
+                    <Text fz="xs" c="dimmed" mt={4} lineClamp={1}>
+                      {preview}
+                    </Text>
+                  )}
+                </UnstyledButton>
+              );
+            })}
+          </Stack>
+        )}
+      </Stack>
+    </Stack>
+  );
+});
 
 const RenderVariationTree = memo(
   function RenderVariationTree({

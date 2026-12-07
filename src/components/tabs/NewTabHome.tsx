@@ -165,7 +165,7 @@ export default function NewTabHome({ id }: { id: string }) {
         },
       });
       if (file.type === "repertoire") {
-        store.set(tabFamily(tabId), "practice");
+        store.set(tabFamily(tabId), "analysis");
       }
       store.set(addRecentFileAtom, {
         name: file.name,
