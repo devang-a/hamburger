@@ -3,26 +3,9 @@
     "active": true,
     "category": "BoardGame",
     "copyright": "",
-    "windows": {
-      "certificateThumbprint": null,
-      "digestAlgorithm": "sha256",
-      "timestampUrl": ""
-    },
     "icon": [
-      "icons/32x32.png",
-      "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
+      "icons/icon.icns"
     ],
-    "linux": {
-      "deb": {
-        "depends": []
-      },
-      "appimage": {
-        "bundleMediaFramework": true
-      }
-    },
     "publisher": "Francisco Salgueiro",
     "shortDescription": "Ultimate Chess Toolkit",
     "longDescription": "",
@@ -38,8 +21,10 @@
       "../aixchess.duckdb_extension": "aixchess.duckdb_extension",
       "resources/vision/": "vision/"
     },
-    "targets": "all",
-    "createUpdaterArtifacts": "v1Compatible"
+    "targets": [
+      "app"
+    ],
+    "createUpdaterArtifacts": false
   },
   "build": {
     "beforeDevCommand": "pnpm prepare:aix-extension && pnpm start-vite",

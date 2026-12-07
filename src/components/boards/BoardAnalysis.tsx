@@ -5,6 +5,7 @@ import {
   IconFileText,
   IconInfoCircle,
   IconNotes,
+  IconSparkles,
   IconTargetArrow,
   IconZoomCheck,
 } from "@tabler/icons-react";
@@ -38,6 +39,7 @@ import MoveControls from "../common/MoveControls";
 import { TreeStateContext } from "../common/TreeStateContext";
 import AnalysisPanel from "../panels/analysis/AnalysisPanel";
 import AnnotationPanel from "../panels/annotation/AnnotationPanel";
+import CoachPanel from "../panels/coach/CoachPanel";
 import DatabasePanel from "../panels/database/DatabasePanel";
 import InfoPanel from "../panels/info/InfoPanel";
 import PracticePanel from "../panels/practice/PracticePanel";
@@ -197,6 +199,7 @@ function BoardAnalysis() {
       <DetachedEval />
       <GameNotation
         topBar
+        onAskCoach={() => setCurrentTabSelected("coach")}
         controls={
           <BoardControls
             editingMode={editingMode}
@@ -271,6 +274,9 @@ function BoardAnalysis() {
               <Tabs.Tab value="annotate" leftSection={<IconNotes size="1rem" />}>
                 {t("Board.Tabs.Annotate")}
               </Tabs.Tab>
+              <Tabs.Tab value="coach" leftSection={<IconSparkles size="1rem" />}>
+                Coach
+              </Tabs.Tab>
               <Tabs.Tab value="info" leftSection={<IconInfoCircle size="1rem" />}>
                 {t("Board.Tabs.Info")}
               </Tabs.Tab>
@@ -293,6 +299,9 @@ function BoardAnalysis() {
             </Tabs.Panel>
             <Tabs.Panel value="annotate" flex={1} style={{ overflowY: "hidden" }}>
               <AnnotationPanel />
+            </Tabs.Panel>
+            <Tabs.Panel value="coach" flex={1} style={{ overflowY: "hidden" }}>
+              <CoachPanel />
             </Tabs.Panel>
             <Tabs.Panel value="analysis" flex={1} style={{ overflowY: "hidden" }}>
               <AnalysisPanel />

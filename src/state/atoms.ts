@@ -183,6 +183,8 @@ export const tableViewAtom = atomWithStorage<boolean>("table-view", false);
 
 export const focusedNotationViewAtom = atomWithStorage<boolean>("focused-notation-view", true);
 
+export const coachProviderAtom = atomWithStorage<string>("coach-provider", "auto");
+
 export const fontSizeAtom = atomWithStorage(
     "font-size",
     Number.parseInt(document.documentElement.style.fontSize) || 100,
@@ -253,7 +255,7 @@ export const nativeBarAtom = atomWithStorage<boolean>("native-bar", false);
 export const isCompactLayoutAtom = atom<boolean>(false);
 export const showSidebarAtom = atomWithStorage<boolean>("show-sidebar", true);
 export const showTabBarAtom = atomWithStorage<boolean>("show-tabbar", true);
-export const telemetryEnabledAtom = atomWithStorage<boolean>("telemetry-enabled", true, undefined, {
+export const telemetryEnabledAtom = atomWithStorage<boolean>("telemetry-enabled", false, undefined, {
     getOnInit: true,
 });
 
@@ -586,6 +588,33 @@ const practiceSessionStatsFamily = atomFamily((_tab: string) =>
     }),
 );
 export const practiceSessionStatsAtom = tabValue(practiceSessionStatsFamily);
+
+export interface CoachMessageState {
+    id: string;
+    role: "user" | "assistant";
+    content: string;
+    fen: string;
+    moveBadge: string;
+    providerUsed?: string;
+    isError?: boolean;
+    positionEvals?: { multipv: number; depth: number; scoreText: string; sanPv: string }[];
+    candidateEvals?: {
+        moveLabel: string;
+        context: string;
+        scoreText: string;
+        depth: number;
+        replyLines: { multipv: number; depth: number; scoreText: string; sanPv: string }[];
+    }[];
+}
+
+export const coachMessagesFamily = atomFamily((_tab: string) => atom<CoachMessageState[]>([]));
+export const currentCoachMessagesAtom = tabValue(coachMessagesFamily);
+
+export const coachDraftFamily = atomFamily((_tab: string) => atom<string>(""));
+export const currentCoachDraftAtom = tabValue(coachDraftFamily);
+
+export const coachLoadingFamily = atomFamily((_tab: string) => atom<boolean>(false));
+export const currentCoachLoadingAtom = tabValue(coachLoadingFamily);
 
 export const practiceAutoDifficultyAtom = atomWithStorage<"none" | "1" | "2" | "3" | "4">(
     "practice-auto-difficulty",

@@ -3,6 +3,7 @@
     windows_subsystem = "windows"
 )]
 
+mod ask_t3;
 mod chess;
 mod db;
 mod engine;
@@ -37,6 +38,9 @@ use sysinfo::SystemExt;
 use tauri::{Emitter, Manager, Window};
 use tauri_plugin_log::{Target, TargetKind};
 
+use crate::ask_t3::{
+    ask_chess_coach, copy_prompt_for_t3, list_coach_providers, quick_stockfish_eval,
+};
 use crate::chess::{
     analyze_game, cancel_analysis, get_engine_config, get_engine_logs, kill_engine, kill_engines,
     stop_engine,
@@ -187,7 +191,11 @@ fn main() {
             get_game_engine_logs,
             get_progress,
             clear_progress,
-            get_sound_server_port
+            get_sound_server_port,
+            quick_stockfish_eval,
+            list_coach_providers,
+            ask_chess_coach,
+            copy_prompt_for_t3
         ))
         .events(tauri_specta::collect_events!(
             BestMovesPayload,

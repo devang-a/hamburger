@@ -31,6 +31,7 @@ import {
   IconList,
   IconMinus,
   IconPlus,
+  IconSparkles,
 } from "@tabler/icons-react";
 import { INITIAL_FEN } from "chessops/fen";
 import equal from "fast-deep-equal";
@@ -45,6 +46,7 @@ import {
   currentInvisibleAtom,
   currentShowCommentsAtom,
   currentShowVariationsAtom,
+  currentTabSelectedAtom,
   focusedNotationViewAtom,
   moveNotationTypeAtom,
   tableViewAtom,
@@ -66,7 +68,15 @@ import CompleteMoveCell from "./CompleteMoveCell";
 import styles from "./GameNotation.module.css";
 import OpeningName from "./OpeningName";
 
-function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React.ReactNode }) {
+function GameNotation({
+  topBar,
+  controls,
+  onAskCoach,
+}: {
+  topBar?: boolean;
+  controls?: React.ReactNode;
+  onAskCoach?: () => void;
+}) {
   const store = useContext(TreeStateContext)!;
   const currentFen = useStore(store, (s) => s.currentNode().fen);
   const positionKey = useStore(store, (s) => s.position.join(","));
@@ -119,7 +129,7 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
           </>
         )}
         <Stack h="100%" gap={0} style={{ flex: 1, minWidth: 0 }}>
-          {topBar && <NotationHeader />}
+          {topBar && <NotationHeader onAskCoach={onAskCoach} />}
           <ScrollArea flex={1} offsetScrollbars scrollbars="y" viewportRef={viewport}>
             <Stack gap="xs">
               <Box>
@@ -169,7 +179,7 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
   );
 }
 
-function NotationHeader() {
+function NotationHeader({ onAskCoach }: { onAskCoach?: () => void }) {
   const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
   const root = useStore(store, (s) => s.root);
@@ -180,6 +190,7 @@ function NotationHeader() {
   const [showVariations, setShowVariations] = useAtom(currentShowVariationsAtom);
   const [tableView, setTableView] = useAtom(tableViewAtom);
   const [focusedView, setFocusedView] = useAtom(focusedNotationViewAtom);
+  const currentTabSelected = useAtomValue(currentTabSelectedAtom);
   const isTableActive = !focusedView && tableView;
 
   const activeSummary = useMemo(() => buildActivePath(root, position), [root, position]);
@@ -208,6 +219,19 @@ function NotationHeader() {
           )}
         </Group>
         <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+          {onAskCoach && (
+            <Tooltip label="Ask in-app AI Chess Coach (Stockfish 19 + local AI CLI)">
+              <Button
+                size="compact-xs"
+                variant={currentTabSelected === "coach" ? "filled" : "light"}
+                color="violet"
+                leftSection={<IconSparkles size="0.85rem" />}
+                onClick={onAskCoach}
+              >
+                Ask
+              </Button>
+            </Tooltip>
+          )}
           <Tooltip
             label={
               focusedView
