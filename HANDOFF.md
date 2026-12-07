@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-07  
 **Project:** Hamburger (lean macOS-only fork of [En Croissant](https://github.com/franciscoBSalgueiro/en-croissant) `v0.16.1`, GPL-3.0-only)  
-**Local checkout:** `/Users/devangagarwal/.t3/projects/chess-repo/en-croissant-fork`  
+**Local checkout:** `/Users/devangagarwal/Developer/hamburger`  
 **Installed app:** `/Applications/en-croissant.app` (Apple Silicon `arm64`, Rust + Tauri v2, ~115–135 MB RSS, 0% idle CPU)  
 **GitHub fork:** `https://github.com/devang-a/hamburger` (default branch `master` + `feat/focused-repertoire-view`; upstream remote `upstream` → `franciscoBSalgueiro/en-croissant`)
 
@@ -43,7 +43,7 @@
 
 ## 3. Verification & Build Workflow
 ```bash
-cd /Users/devangagarwal/.t3/projects/chess-repo/en-croissant-fork
+cd /Users/devangagarwal/Developer/hamburger
 
 # Fast frontend checks (11 test files, 87 tests)
 pnpm test
