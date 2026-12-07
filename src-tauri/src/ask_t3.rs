@@ -665,14 +665,12 @@ async fn run_local_ai_cli(provider: &str, prompt: &str) -> Result<(String, Strin
             let mut cmd = Command::new(&binary);
             cmd.env("PATH", &path_env)
                 .args([
-                    "-p",
                     "--disable-slash-commands",
                     "--output-format",
                     "text",
                     "--sandbox",
-                    "--",
-                    prompt,
                 ])
+                .arg(format!("--print={}", prompt))
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
