@@ -1,0 +1,39 @@
+.moveLink {
+  display: inline;
+  padding: 0 4px;
+  margin: 0 1px;
+  border: none;
+  border-radius: var(--mantine-radius-xs);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: inherit;
+  vertical-align: baseline;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+[data-mantine-color-scheme="dark"] .moveLink {
+  color: var(--mantine-primary-color-light-color);
+  background: color-mix(in srgb, var(--mantine-primary-color-light) 75%, transparent);
+}
+
+[data-mantine-color-scheme="dark"] .moveLink:hover {
+  background: var(--mantine-primary-color-light-hover);
+}
+
+[data-mantine-color-scheme="light"] .moveLink {
+  color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
+}
+
+[data-mantine-color-scheme="light"] .moveLink:hover {
+  background: var(--mantine-primary-color-light-hover);
+}
+
+.moveLink:focus-visible {
+  outline: 1.5px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}

@@ -68,6 +68,8 @@ import CompleteMoveCell from "./CompleteMoveCell";
 import styles from "./GameNotation.module.css";
 import OpeningName from "./OpeningName";
 
+const EMPTY_ROOT_PATH: number[] = [];
+
 function GameNotation({
   topBar,
   controls,
@@ -143,7 +145,7 @@ function GameNotation({
                 )}
                 {!focusedView && showComments && rootComment && (
                   <Box p="sm" fz="sm">
-                    <Comment comment={rootComment} />
+                    <Comment comment={rootComment} path={EMPTY_ROOT_PATH} />
                   </Box>
                 )}
                 {focusedView ? (
@@ -425,7 +427,12 @@ const FocusedNotation = memo(function FocusedNotation() {
             {noteHeading}
           </Text>
           <Box fz="sm" lh={1.55}>
-            <Comment comment={trimmedComment} />
+            <Comment
+              comment={trimmedComment}
+              node={currentNode}
+              path={resolvedPath}
+              onJumpToPath={goToMove}
+            />
           </Box>
         </Paper>
       )}
@@ -618,6 +625,8 @@ type VariationItem = {
 type CommentItem = {
   type: "comment";
   comment: string;
+  node: TreeNode;
+  path: number[];
 };
 type Segment = RowItem | VariationItem | CommentItem;
 
@@ -677,7 +686,7 @@ const TableNotation = memo(function TableNotation({
           splitRow: !!blackNode,
         });
         if (hasWhiteComment) {
-          segments.push({ type: "comment", comment: child.comment });
+          segments.push({ type: "comment", comment: child.comment, node: child, path: childPath });
         }
         if (hasWhiteVars) {
           segments.push({
@@ -698,7 +707,12 @@ const TableNotation = memo(function TableNotation({
               blackPath: blackPath,
             });
             if (hasBlackComment) {
-              segments.push({ type: "comment", comment: blackNode.comment });
+              segments.push({
+                type: "comment",
+                comment: blackNode.comment,
+                node: blackNode,
+                path: blackPath,
+              });
             }
             if (hasBlackVars) {
               segments.push({
@@ -733,7 +747,12 @@ const TableNotation = memo(function TableNotation({
           blackPath: blackPath,
         });
         if (hasBlackComment) {
-          segments.push({ type: "comment", comment: blackNode!.comment });
+          segments.push({
+            type: "comment",
+            comment: blackNode!.comment,
+            node: blackNode!,
+            path: blackPath,
+          });
         }
         if (hasBlackVars) {
           segments.push({
@@ -773,7 +792,7 @@ const TableNotation = memo(function TableNotation({
         blackPath: childPath,
       });
       if (hasBlackComment) {
-        segments.push({ type: "comment", comment: child.comment });
+        segments.push({ type: "comment", comment: child.comment, node: child, path: childPath });
       }
       if (hasBlackVars) {
         segments.push({
@@ -796,7 +815,7 @@ const TableNotation = memo(function TableNotation({
               <tr key={`comment-${idx}`}>
                 <td colSpan={3}>
                   <Box pl="sm" pt="xs">
-                    <Comment comment={seg.comment} />
+                    <Comment comment={seg.comment} node={seg.node} path={seg.path} />
                   </Box>
                 </td>
               </tr>

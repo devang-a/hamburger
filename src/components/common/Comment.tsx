@@ -1,16 +1,93 @@
 import { Typography } from "@mantine/core";
-import { memo } from "react";
-
+import { Fragment, memo, useContext, useMemo } from "react";
 import Markdown from "react-markdown";
+import { useStore } from "zustand";
+import { TreeStateContext } from "@/components/common/TreeStateContext";
+import type { TreeStore } from "@/state/store/tree";
+import {
+  COMMENT_MOVE_LABEL_ATTR,
+  COMMENT_MOVE_PATH_ATTR,
+  createCommentMovesRehypePlugin,
+  parseCommentMovePath,
+  resolveCommentMoveSegments,
+} from "@/utils/commentMoves";
 import { commentRehypePlugins, isPlainText } from "@/utils/markdown";
+import { getNodeAtPath, type TreeNode } from "@/utils/treeReducer";
+import styles from "./Comment.module.css";
 
 function normalizeTiptapMarkdown(comment: string) {
   return comment.replace(/\+\+([\s\S]+?)\+\+/g, "<u>$1</u>");
 }
 
-function Comment({ comment }: { comment: string }) {
+export interface CommentProps {
+  comment: string;
+  node?: TreeNode;
+  path?: number[];
+  onJumpToPath?: (targetPath: number[]) => void;
+}
+
+const EMPTY_PATH: number[] = [];
+
+function CommentContent({
+  comment,
+  node,
+  path = EMPTY_PATH,
+  onJumpToPath,
+}: {
+  comment: string;
+  node?: TreeNode;
+  path?: number[];
+  onJumpToPath?: (targetPath: number[]) => void;
+}) {
+  const plainText = isPlainText(comment);
+  const canLinkMoves = Boolean(node && onJumpToPath && node.children.length > 0);
+  const pathKey = path.join(",");
+
+  const plainSegments = useMemo(() => {
+    if (!plainText) return null;
+    const trimmed = comment.trim();
+    if (!canLinkMoves || !node) return null;
+    const segments = resolveCommentMoveSegments(trimmed, node, path);
+    return segments.some((seg) => seg.type === "move") ? segments : null;
+  }, [plainText, comment, canLinkMoves, node, pathKey]);
+
+  const rehypePlugins = useMemo(() => {
+    if (plainText || !canLinkMoves || !node) {
+      return commentRehypePlugins;
+    }
+    return [...commentRehypePlugins, createCommentMovesRehypePlugin(node, path)];
+  }, [plainText, canLinkMoves, node, pathKey]);
+
   // Big repertoires have thousands of comments, most of them without any formatting
-  if (isPlainText(comment)) {
+  if (plainText) {
+    if (plainSegments && onJumpToPath) {
+      return (
+        <Typography pl={0} mx={4} style={{ display: "inline" }}>
+          <span>
+            {plainSegments.map((seg, idx) =>
+              seg.type === "text" ? (
+                <Fragment key={idx}>{seg.text}</Fragment>
+              ) : (
+                <button
+                  key={`${idx}-${seg.targetPath.join(",")}`}
+                  type="button"
+                  className={styles.moveLink}
+                  title={`Jump to ${seg.text}`}
+                  aria-label={`Jump to ${seg.text}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onJumpToPath(seg.targetPath);
+                  }}
+                >
+                  {seg.text}
+                </button>
+              ),
+            )}
+          </span>
+        </Typography>
+      );
+    }
+
     return (
       <Typography pl={0} mx={4} style={{ display: "inline" }}>
         <span>{comment.trim()}</span>
@@ -33,13 +110,89 @@ function Comment({ comment }: { comment: string }) {
         components={{
           a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
           p: ({ node: _node, ...props }) => (multipleLine ? <p {...props} /> : <span {...props} />),
+          button: ({ node: _node, children, ...props }) => {
+            const rawProps = props as Record<string, unknown>;
+            const rawPath =
+              typeof rawProps[COMMENT_MOVE_PATH_ATTR] === "string"
+                ? (rawProps[COMMENT_MOVE_PATH_ATTR] as string)
+                : undefined;
+            const parsedPath = parseCommentMovePath(rawPath);
+            if (!parsedPath || !onJumpToPath) {
+              return <>{children}</>;
+            }
+            const label =
+              typeof rawProps[COMMENT_MOVE_LABEL_ATTR] === "string"
+                ? (rawProps[COMMENT_MOVE_LABEL_ATTR] as string)
+                : "";
+            return (
+              <button
+                type="button"
+                className={styles.moveLink}
+                title={label ? `Jump to ${label}` : undefined}
+                aria-label={label ? `Jump to ${label}` : undefined}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onJumpToPath(parsedPath);
+                }}
+              >
+                {children}
+              </button>
+            );
+          },
         }}
-        rehypePlugins={commentRehypePlugins}
+        rehypePlugins={rehypePlugins}
       >
         {normalizedComment}
       </Markdown>
     </Typography>
   );
+}
+
+function StoreBackedComment({
+  comment,
+  path,
+  onJumpToPath,
+  store,
+}: {
+  comment: string;
+  path?: number[];
+  onJumpToPath?: (targetPath: number[]) => void;
+  store: TreeStore;
+}) {
+  const storePosition = useStore(store, (s) => (path ? EMPTY_PATH : s.position));
+  const resolvedPath = path ?? storePosition;
+  const resolvedNode = useStore(store, (s) => getNodeAtPath(s.root, path ?? s.position));
+  const goToMove = useStore(store, (s) => s.goToMove);
+
+  return (
+    <CommentContent
+      comment={comment}
+      node={resolvedNode}
+      path={resolvedPath}
+      onJumpToPath={onJumpToPath ?? goToMove}
+    />
+  );
+}
+
+function Comment({ comment, node, path, onJumpToPath }: CommentProps) {
+  const store = useContext(TreeStateContext);
+
+  if (!node && store) {
+    return (
+      <StoreBackedComment
+        comment={comment}
+        path={path}
+        onJumpToPath={onJumpToPath}
+        store={store}
+      />
+    );
+  }
+
+  const handleJump =
+    onJumpToPath ??
+    (store ? (targetPath: number[]) => store.getState().goToMove(targetPath) : undefined);
+
+  return <CommentContent comment={comment} node={node} path={path} onJumpToPath={handleJump} />;
 }
 
 export default memo(Comment);
