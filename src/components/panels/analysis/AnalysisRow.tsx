@@ -81,22 +81,23 @@ function AnalysisRow({
   return (
     <>
       <Table.Tr style={{ verticalAlign: "top" }}>
-        <Table.Td width={70}>
+        <Table.Td width={58} py={3} px={4}>
           <ScoreBubble
-            size="md"
+            size="sm"
             score={score}
             evalDisplay={evalDisplay}
             setEvalDisplay={setEvalDisplay}
           />
         </Table.Td>
-        <Table.Td>
+        <Table.Td py={3} px={4}>
           <Flex
             direction="row"
             wrap="wrap"
             style={{
-              height: open ? "100%" : 35,
+              height: open ? "100%" : 24,
               overflow: "hidden",
               alignItems: "center",
+              fontSize: "0.8rem",
             }}
           >
             {moveInfo.map(({ san, fen, move, lastMove, isCheck }, index) => (
@@ -120,16 +121,17 @@ function AnalysisRow({
             ))}
           </Flex>
         </Table.Td>
-        <Table.Th>
-          <Flex direction="column" align="center" gap={4}>
+        <Table.Th py={3} px={4}>
+          <Flex direction="column" align="center" gap={2}>
             <ActionIcon
+              size="sm"
               style={{
                 transition: "transform 200ms ease",
                 transform: open ? "rotate(180deg)" : "none",
               }}
               onClick={() => setOpen(!open)}
             >
-              <IconChevronDown size={16} />
+              <IconChevronDown size={14} />
             </ActionIcon>
             {open && (
               <CopyButton value={engineOutput} timeout={2000}>

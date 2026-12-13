@@ -248,7 +248,7 @@ function BestMovesComponent({
         color={id < 4 ? arrowColors[id].strong : theme.primaryColor}
       />
       <Accordion.Panel pos="relative">
-        <Table>
+        <Table verticalSpacing={2} horizontalSpacing={4}>
           <Table.Tbody>
             {error && (
               <Table.Tr>
@@ -347,8 +347,8 @@ function EngineTop({
 
   return (
     <Group justify="space-between" wrap="nowrap">
-      <Group align="center" wrap="nowrap">
-        <Text fw="bold" fz="lg" lineClamp={1}>
+      <Group align="center" wrap="nowrap" gap="xs">
+        <Text fw="bold" fz="sm" lineClamp={1}>
           {name}
         </Text>
         {enabled && !isGameOver && !error && !engineVariations && (
@@ -364,30 +364,30 @@ function EngineTop({
             </Tooltip>
           )}
       </Group>
-      <Group gap="lg" wrap="nowrap">
+      <Group gap="md" wrap="nowrap">
         {!isGameOver && engineVariations && engineVariations.length > 0 && (
           <>
             <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
+              <Text size="0.62rem" tt="uppercase" fw={700} className={classes.subtitle}>
                 Eval
               </Text>
-              <Text fw="bold" fz="md">
+              <Text fw="bold" fz="sm">
                 {formatScore(engineVariations[0].score.value, 1) ?? 0}
               </Text>
             </Stack>
             <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
+              <Text size="0.62rem" tt="uppercase" fw={700} className={classes.subtitle}>
                 Depth
               </Text>
-              <Text fw="bold" fz="md">
+              <Text fw="bold" fz="sm">
                 {depth}
               </Text>
             </Stack>
             <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
+              <Text size="0.62rem" tt="uppercase" fw={700} className={classes.subtitle}>
                 Nodes
               </Text>
-              <Text fw="bold" fz="md">
+              <Text fw="bold" fz="sm">
                 {nodes}
               </Text>
             </Stack>

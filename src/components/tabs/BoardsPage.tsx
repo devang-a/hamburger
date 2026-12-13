@@ -308,7 +308,7 @@ const defaultWideNode: MosaicNode<ViewId> = {
     direction: "column",
     first: "topRight",
     second: "bottomRight",
-    splitPercentage: 36,
+    splitPercentage: 29,
   },
 };
 
@@ -319,7 +319,7 @@ const defaultCompactNode: MosaicNode<ViewId> = {
   splitPercentage: 50,
 };
 
-const windowsStateAtom = atomWithStorage<WindowsState>("windowsStateV2", {
+const windowsStateAtom = atomWithStorage<WindowsState>("windowsStateV3", {
   currentNode: defaultWideNode,
 });
 

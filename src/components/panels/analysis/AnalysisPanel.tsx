@@ -218,18 +218,19 @@ function AnalysisPanel() {
               <Group gap="xs">
                 <Button
                   flex={1}
+                  size="xs"
                   variant="default"
                   onClick={() => {
                     navigate({ to: "/engines" });
                   }}
-                  leftSection={<IconSettings size="0.875rem" />}
+                  leftSection={<IconSettings size="0.8rem" />}
                 >
                   {t("Board.Analysis.ManageEngines")}
                 </Button>
                 <Popover width={250} position="top-end" shadow="md">
                   <Popover.Target>
-                    <ActionIcon variant="default" size="lg">
-                      <IconSelector />
+                    <ActionIcon variant="default" size="md">
+                      <IconSelector size="0.95rem" />
                     </ActionIcon>
                   </Popover.Target>
 
