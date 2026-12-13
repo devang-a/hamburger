@@ -11,7 +11,8 @@ import {
   parseCommentMovePath,
   resolveCommentMoveSegments,
 } from "@/utils/commentMoves";
-import { commentRehypePlugins, isPlainText } from "@/utils/markdown";
+import "katex/dist/katex.min.css";
+import { commentRehypePlugins, commentRemarkPlugins, isPlainText } from "@/utils/markdown";
 import { getNodeAtPath, type TreeNode } from "@/utils/treeReducer";
 import styles from "./Comment.module.css";
 
@@ -102,11 +103,13 @@ function CommentContent({
     <Typography
       pl={0}
       mx={4}
+      className={styles.commentBody}
       style={{
         display: multipleLine ? "block" : "inline",
       }}
     >
       <Markdown
+        remarkPlugins={commentRemarkPlugins}
         components={{
           a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
           p: ({ node: _node, ...props }) => (multipleLine ? <p {...props} /> : <span {...props} />),

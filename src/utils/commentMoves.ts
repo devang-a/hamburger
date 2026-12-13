@@ -399,7 +399,29 @@ interface HastRoot {
 
 type HastNode = HastRoot | HastElement | HastText | { type: string; children?: HastNode[] };
 
-const SKIPPED_HAST_TAGS = new Set(["a", "code", "pre", "button", "script", "style"]);
+const SKIPPED_HAST_TAGS = new Set([
+  "a",
+  "code",
+  "pre",
+  "button",
+  "script",
+  "style",
+  "math",
+  "annotation",
+  "semantics",
+  "svg",
+]);
+
+function isMathElement(el: HastElement): boolean {
+  const cls = el.properties?.className;
+  if (Array.isArray(cls)) {
+    return cls.some((c) => typeof c === "string" && (c.startsWith("katex") || c.startsWith("math")));
+  }
+  if (typeof cls === "string") {
+    return cls.includes("katex") || cls.includes("math-");
+  }
+  return false;
+}
 
 function transformHastChildren(
   parent: { children: HastNode[] },
@@ -438,7 +460,7 @@ function transformHastChildren(
 
     if (child.type === "element" && "tagName" in child && "children" in child) {
       const el = child as HastElement;
-      if (!SKIPPED_HAST_TAGS.has(el.tagName.toLowerCase())) {
+      if (!SKIPPED_HAST_TAGS.has(el.tagName.toLowerCase()) && !isMathElement(el)) {
         transformHastChildren(el, currentNode, currentPath);
       }
     }

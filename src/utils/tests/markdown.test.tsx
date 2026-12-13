@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Markdown from "react-markdown";
 import { expect, test } from "vitest";
-import { commentRehypePlugins, isPlainText } from "../markdown";
+import { commentRehypePlugins, commentRemarkPlugins, isPlainText } from "../markdown";
 
 // The Markdown setup of Comment.tsx for a single line comment
 function markdown(text: string) {
@@ -11,6 +11,7 @@ function markdown(text: string) {
       Markdown,
       {
         components: { p: ({ node: _node, ...props }) => createElement("span", props) },
+        remarkPlugins: commentRemarkPlugins,
         rehypePlugins: commentRehypePlugins,
       },
       text,
@@ -93,4 +94,25 @@ test("formatting the comment editor produces survives sanitizing", () => {
   expect(markdown("[link](https://lichess.org)")).toBe(
     '<span><a href="https://lichess.org">link</a></span>',
   );
+});
+
+test("LaTeX math and GFM tables render safely via KaTeX", () => {
+  expect(isPlainText("Eval $\\Delta = +1.5$")).toBe(false);
+  const inlineMath = markdown("Square rule: $d_K \\le d_p$");
+  expect(inlineMath).toContain("katex");
+  const tableHtml = renderToStaticMarkup(
+    createElement(
+      Markdown,
+      {
+        remarkPlugins: commentRemarkPlugins,
+        rehypePlugins: commentRehypePlugins,
+      },
+      "| Move | Idea |\n| :--- | :--- |\n| 4.e5! | Chase knight |",
+    ),
+  );
+  expect(tableHtml).toContain("<table>");
+  expect(tableHtml).toContain(">4.e5!</td>");
+  // Single dollar sign stays literal; KaTeX trust:false blocks javascript: links
+  expect(markdown("Costs $100")).toBe("<span>Costs $100</span>");
+  expect(markdown("$\\href{javascript:alert(1)}{click}$")).not.toMatch(/href=/i);
 });

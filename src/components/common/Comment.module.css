@@ -37,3 +37,132 @@
   outline: 1.5px solid var(--mantine-primary-color-filled);
   outline-offset: 1px;
 }
+
+.commentBody {
+  line-height: 1.55;
+}
+
+.commentBody p {
+  margin: 0 0 0.55em 0;
+}
+
+.commentBody p:last-child {
+  margin-bottom: 0;
+}
+
+.commentBody h1,
+.commentBody h2,
+.commentBody h3,
+.commentBody h4 {
+  margin: 0.65em 0 0.35em 0;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.commentBody h1:first-child,
+.commentBody h2:first-child,
+.commentBody h3:first-child,
+.commentBody h4:first-child {
+  margin-top: 0;
+}
+
+.commentBody h1 {
+  font-size: 1.15em;
+}
+
+.commentBody h2 {
+  font-size: 1.06em;
+}
+
+.commentBody h3,
+.commentBody h4 {
+  font-size: 0.98em;
+}
+
+.commentBody ul,
+.commentBody ol {
+  margin: 0.35em 0 0.55em 0;
+  padding-left: 1.25em;
+}
+
+.commentBody ul:last-child,
+.commentBody ol:last-child {
+  margin-bottom: 0;
+}
+
+.commentBody li {
+  margin: 0.25em 0;
+}
+
+.commentBody li::marker {
+  color: var(--mantine-color-dimmed);
+}
+
+.commentBody blockquote {
+  margin: 0.5em 0;
+  padding: 0.35em 0.75em;
+  border-left: 3px solid var(--mantine-primary-color-filled);
+  border-radius: 0 var(--mantine-radius-xs) var(--mantine-radius-xs) 0;
+  font-size: 0.96em;
+}
+
+[data-mantine-color-scheme="dark"] .commentBody blockquote {
+  background: color-mix(in srgb, var(--mantine-primary-color-light) 35%, transparent);
+}
+
+[data-mantine-color-scheme="light"] .commentBody blockquote {
+  background: color-mix(in srgb, var(--mantine-primary-color-light) 55%, transparent);
+}
+
+.commentBody code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--mantine-radius-xs);
+  font-size: 0.9em;
+}
+
+.commentBody pre {
+  margin: 0.5em 0;
+  padding: 0.55em 0.75em;
+  border-radius: var(--mantine-radius-sm);
+  overflow-x: auto;
+}
+
+.commentBody pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.commentBody hr {
+  margin: 0.65em 0;
+  border: none;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.commentBody table {
+  width: 100%;
+  margin: 0.5em 0;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.commentBody th,
+.commentBody td {
+  padding: 0.3em 0.55em;
+  border: 1px solid var(--mantine-color-default-border);
+  text-align: left;
+}
+
+.commentBody th {
+  font-weight: 600;
+}
+
+.commentBody :global(.katex) {
+  font-size: 1.02em;
+}
+
+.commentBody :global(.katex-display) {
+  margin: 0.5em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
