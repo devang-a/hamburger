@@ -95,3 +95,58 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
+
+.movesPaneFull {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.movesPaneSplit {
+  flex: 1.35 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.positionNoteDock {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 6px var(--mantine-spacing-xs) var(--mantine-spacing-xs) var(--mantine-spacing-xs);
+  border-top: 1px solid var(--mantine-color-default-border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.positionNoteCard {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.focusedNextCard {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.focusedCardHeader {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+[data-mantine-color-scheme="dark"] .focusedCardHeader {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+[data-mantine-color-scheme="light"] .focusedCardHeader {
+  background: rgba(0, 0, 0, 0.025);
+}
