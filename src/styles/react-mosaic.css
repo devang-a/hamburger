@@ -10,6 +10,22 @@
   left: 0;
 }
 
+.mosaic-split.-column {
+  height: 10px;
+  margin-top: -5px;
+  cursor: ns-resize;
+}
+
+.mosaic-split.-row {
+  width: 10px;
+  margin-left: -5px;
+  cursor: ew-resize;
+}
+
+.mosaic-split .mosaic-split-line {
+  transition: box-shadow 120ms ease, background-color 120ms ease;
+}
+
 .mosaic-split:hover .mosaic-split-line {
-  box-shadow: 0 0 0 1px var(--mantine-primary-color-filled) !important;
+  box-shadow: 0 0 0 1.5px var(--mantine-primary-color-filled) !important;
 }
