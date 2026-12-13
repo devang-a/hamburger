@@ -98,20 +98,21 @@ function GameNotation({
   const colorScheme = useColorScheme();
 
   useEffect(() => {
-    if (viewport.current) {
-      if (focusedView || positionKey === "" || currentFen === INITIAL_FEN) {
-        viewport.current.scrollTo({ top: 0, behavior: "auto" });
-      } else if (targetRef.current) {
-        const viewportEl = viewport.current;
-        const targetEl = targetRef.current;
-        const viewportRect = viewportEl.getBoundingClientRect();
-        const targetRect = targetEl.getBoundingClientRect();
-        const offsetInViewport = targetRect.top - viewportRect.top + viewportEl.scrollTop;
-        viewportEl.scrollTo({
-          top: offsetInViewport - 65,
-          behavior: "auto",
-        });
-      }
+    if (!viewport.current || focusedView) {
+      return;
+    }
+    if (positionKey === "" || currentFen === INITIAL_FEN) {
+      viewport.current.scrollTo({ top: 0, behavior: "auto" });
+    } else if (targetRef.current) {
+      const viewportEl = viewport.current;
+      const targetEl = targetRef.current;
+      const viewportRect = viewportEl.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
+      const offsetInViewport = targetRect.top - viewportRect.top + viewportEl.scrollTop;
+      viewportEl.scrollTo({
+        top: offsetInViewport - 65,
+        behavior: "auto",
+      });
     }
   }, [currentFen, positionKey, focusedView]);
 
