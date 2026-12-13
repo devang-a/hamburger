@@ -18,6 +18,7 @@ const keys: KeyMap = {
     SAVE_FILE: { name: "Save File", keys: `${meta}+s` },
     COPY_PGN: { name: "Copy PGN", keys: `${meta}+k` },
     SWAP_ORIENTATION: { name: "Swap orientation", keys: "f" },
+    UNDO_SHAPE: { name: "Undo last shape", keys: "ctrl+shift+l" },
     CLEAR_SHAPES: { name: "Clear shapes", keys: "ctrl+l" },
     NEXT_MOVE: { name: "Next move", keys: "arrowright" },
     PREVIOUS_MOVE: { name: "Previous move", keys: "arrowleft" },

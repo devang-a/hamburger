@@ -129,8 +129,10 @@ function PuzzleBoard({
     <Box w="100%" h="100%" ref={parentRef}>
       <Box
         className={classes.chessboard}
-        onClick={() => {
-          eraseDrawablesOnClick && clearShapes();
+        onClick={(e) => {
+          if (e.button === 0 && !e.ctrlKey && !e.shiftKey && eraseDrawablesOnClick) {
+            clearShapes();
+          }
         }}
         style={{
           maxWidth: parentHeight,

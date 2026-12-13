@@ -2,6 +2,7 @@ import { ActionIcon, Stack, Tooltip } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
   IconArrowBack,
+  IconArrowBackUp,
   IconCamera,
   IconDeviceFloppy,
   IconEdit,
@@ -25,7 +26,6 @@ import {
   activeTabAtom,
   autoSaveAtom,
   currentTabAtom,
-  eraseDrawablesOnClickAtom,
   tabsAtom,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
@@ -60,7 +60,10 @@ function BoardControls({
   const headers = useStore(store, (s) => s.headers);
   const root = useStore(store, (s) => s.root);
   const selectedPosition = useStore(store, (s) => s.position);
+  const currentNode = useStore(store, (s) => s.currentNode());
+  const sessionShapes = useStore(store, (s) => s.sessionShapes);
   const setHeaders = useStore(store, (s) => s.setHeaders);
+  const undoShape = useStore(store, (s) => s.undoShape);
   const clearShapes = useStore(store, (s) => s.clearShapes);
 
   const keyMap = useAtomValue(keyMapAtom);
@@ -68,11 +71,27 @@ function BoardControls({
   const setTabs = useSetAtom(tabsAtom);
   const setActiveTab = useSetAtom(activeTabAtom);
   const autoSave = useAtomValue(autoSaveAtom);
-  const eraseDrawablesOnClick = useAtomValue(eraseDrawablesOnClickAtom);
   const creatingPlayTab = useRef(false);
   const [isCreatingPlayTab, setIsCreatingPlayTab] = useState(false);
   const modeActionLabel = t(
     currentTab?.type === "analysis" ? "Board.Action.PlayFromHere" : "Board.Action.AnalyzeGame",
+  );
+  const hasSessionShapes = sessionShapes.length > 0;
+  const hasSavedShapes = currentNode.shapes.length > 0;
+  const hasAnyShapes = hasSessionShapes || hasSavedShapes;
+  const undoArrowLabel = t(
+    hasSessionShapes || !hasSavedShapes
+      ? "Board.Action.UndoArrow"
+      : "Board.Action.UndoSavedArrow",
+    { key: keyMap.UNDO_SHAPE.keys },
+  );
+  const clearArrowsLabel = t(
+    hasSessionShapes && hasSavedShapes
+      ? "Board.Action.ClearDrawnArrows"
+      : hasSavedShapes && !hasSessionShapes
+        ? "Board.Action.ClearSavedArrows"
+        : "Board.Action.ClearDrawings",
+    { key: keyMap.CLEAR_SHAPES.keys },
   );
 
   const orientation = headers.orientation || "white";
@@ -181,13 +200,26 @@ function BoardControls({
           )}
         </ActionIcon>
       </Tooltip>
-      {!eraseDrawablesOnClick && (
-        <Tooltip position="right" label={t("Board.Action.ClearDrawings")}>
-          <ActionIcon onClick={() => clearShapes()}>
-            <IconEraser size="1.2rem" />
-          </ActionIcon>
-        </Tooltip>
-      )}
+      <Tooltip position="right" label={undoArrowLabel}>
+        <ActionIcon
+          onClick={() => undoShape()}
+          disabled={!hasAnyShapes}
+          variant={hasSessionShapes ? "light" : undefined}
+          aria-label={undoArrowLabel}
+        >
+          <IconArrowBackUp size="1.2rem" />
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip position="right" label={clearArrowsLabel}>
+        <ActionIcon
+          onClick={() => clearShapes()}
+          disabled={!hasAnyShapes}
+          variant={hasSessionShapes ? "light" : undefined}
+          aria-label={clearArrowsLabel}
+        >
+          <IconEraser size="1.2rem" />
+        </ActionIcon>
+      </Tooltip>
       {(!disableVariations || allowEditing) && (
         <Tooltip position="right" label={t("Board.Action.EditPosition")}>
           <ActionIcon onClick={() => toggleEditingMode()}>

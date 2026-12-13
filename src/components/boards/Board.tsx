@@ -125,8 +125,9 @@ function Board({
   const goToPrevious = useStore(store, (s) => s.goToPrevious);
   const storeMakeMove = useStore(store, (s) => s.makeMove);
   const setHeaders = useStore(store, (s) => s.setHeaders);
-  const clearShapes = useStore(store, (s) => s.clearShapes);
-  const setShapes = useStore(store, (s) => s.setShapes);
+  const sessionShapes = useStore(store, (s) => s.sessionShapes);
+  const setSessionShapes = useStore(store, (s) => s.setSessionShapes);
+  const clearSessionShapes = useStore(store, (s) => s.clearSessionShapes);
   const setFen = useStore(store, (s) => s.setFen);
 
   const [pos, error] = positionFromFen(currentNode.fen);
@@ -162,7 +163,11 @@ function Board({
     });
 
   const keyMap = useAtomValue(keyMapAtom);
+  const undoShape = useStore(store, (s) => s.undoShape);
+  const clearShapes = useStore(store, (s) => s.clearShapes);
   useHotkeys(keyMap.SWAP_ORIENTATION.keys, () => toggleOrientation());
+  useHotkeys(keyMap.UNDO_SHAPE.keys, () => undoShape());
+  useHotkeys(keyMap.CLEAR_SHAPES.keys, () => clearShapes());
   const currentTab = useAtomValue(currentTabAtom);
   const tabFile = getTabFile(currentTab);
   const [evalOpen, setEvalOpen] = useAtom(currentEvalOpenAtom);
@@ -481,8 +486,10 @@ function Board({
               }
               className={`${classes.chessboard} ${is3d ? "is3d" : ""}`}
               ref={boardRef}
-              onClick={() => {
-                eraseDrawablesOnClick && clearShapes();
+              onClick={(e) => {
+                if (e.button === 0 && !e.ctrlKey && !e.shiftKey && eraseDrawablesOnClick) {
+                  clearSessionShapes();
+                }
               }}
               onWheel={(e) => {
                 if (enableBoardScroll) {
@@ -589,6 +596,8 @@ function Board({
                   enabled: true,
                   visible: true,
                   defaultSnapToValidMove: snapArrows,
+                  eraseOnMovablePieceClick: eraseDrawablesOnClick,
+                  shapes: sessionShapes.map((s) => ({ ...s })),
                   autoShapes: shapes,
                   brushes: {
                     variation: {
@@ -598,8 +607,8 @@ function Board({
                       lineWidth: 10,
                     },
                   } as unknown as DrawBrushes,
-                  onChange: (shapes) => {
-                    setShapes(shapes);
+                  onChange: (nextShapes) => {
+                    setSessionShapes(nextShapes);
                   },
                 }}
               />

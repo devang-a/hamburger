@@ -1,3 +1,4 @@
+import type { DrawShape } from "@lichess-org/chessground/draw";
 import { Chess, parseUci } from "chessops";
 import { makeFen } from "chessops/fen";
 import { parseSan } from "chessops/san";
@@ -8,7 +9,7 @@ import { createNode, defaultTree, type TreeState } from "@/utils/treeReducer";
 const store = createTreeStore();
 
 beforeEach(() => {
-    store.setState(defaultTree());
+    store.setState({ ...defaultTree(), sessionShapes: [] });
 });
 
 const e4 = parseUci("e2e4")!;
@@ -588,4 +589,103 @@ test("should handle promoteVariation", () => {
             ],
         },
     });
+});
+
+test("should keep sessionShapes ephemeral without mutating node shapes or dirty", () => {
+    store.setState({ ...treeE4D5(), position: [0], sessionShapes: [] });
+    store.getState().setSessionShapes([
+        { brush: "green", orig: "g1", dest: "f3" },
+        { brush: "red", orig: "f1", dest: "c4" },
+    ]);
+
+    expect(store.getState().sessionShapes).toStrictEqual([
+        { brush: "green", orig: "g1", dest: "f3" },
+        { brush: "red", orig: "f1", dest: "c4" },
+    ]);
+    expect(store.getState().currentNode().shapes).toStrictEqual([]);
+    expect(store.getState().dirty).toBe(false);
+});
+
+test("should undo sessionShapes first, then saved node shapes", () => {
+    const savedShape: DrawShape = { brush: "green", orig: "d7", dest: "d5" };
+    const tree = treeE4D5();
+    tree.root.children[0].shapes = [savedShape];
+    store.setState({ ...tree, position: [0], dirty: false, sessionShapes: [] });
+
+    store.getState().setSessionShapes([
+        { brush: "blue", orig: "g8", dest: "f6" },
+        { brush: "red", orig: "c7", dest: "c5" },
+    ]);
+
+    // 1st undo pops last session shape; saved shape & dirty untouched
+    store.getState().undoShape();
+    expect(store.getState().sessionShapes).toStrictEqual([
+        { brush: "blue", orig: "g8", dest: "f6" },
+    ]);
+    expect(store.getState().currentNode().shapes).toStrictEqual([savedShape]);
+    expect(store.getState().dirty).toBe(false);
+
+    // 2nd undo pops remaining session shape
+    store.getState().undoShape();
+    expect(store.getState().sessionShapes).toStrictEqual([]);
+    expect(store.getState().currentNode().shapes).toStrictEqual([savedShape]);
+    expect(store.getState().dirty).toBe(false);
+
+    // 3rd undo pops saved PGN shape and marks dirty
+    store.getState().undoShape();
+    expect(store.getState().currentNode().shapes).toStrictEqual([]);
+    expect(store.getState().dirty).toBe(true);
+});
+
+test("should clear sessionShapes before saved node shapes on clearShapes", () => {
+    const savedShape: DrawShape = { brush: "green", orig: "d7", dest: "d5" };
+    const tree = treeE4D5();
+    tree.root.children[0].shapes = [savedShape];
+    store.setState({ ...tree, position: [0], dirty: false, sessionShapes: [] });
+
+    store.getState().setSessionShapes([{ brush: "red", orig: "c7", dest: "c5" }]);
+
+    // First clearShapes clears only drawn session shapes, preserving PGN [%cal] arrows
+    store.getState().clearShapes();
+    expect(store.getState().sessionShapes).toStrictEqual([]);
+    expect(store.getState().currentNode().shapes).toStrictEqual([savedShape]);
+    expect(store.getState().dirty).toBe(false);
+
+    // Second clearShapes clears saved node shapes and marks dirty
+    store.getState().clearShapes();
+    expect(store.getState().currentNode().shapes).toStrictEqual([]);
+    expect(store.getState().dirty).toBe(true);
+});
+
+test("should automatically clear sessionShapes when navigating to another move", () => {
+    store.setState({ ...treeE4D5(), position: [0], sessionShapes: [] });
+    store.getState().setSessionShapes([{ brush: "green", orig: "d7", dest: "d5" }]);
+    expect(store.getState().sessionShapes).toHaveLength(1);
+
+    store.getState().goToPrevious();
+    expect(store.getState().position).toStrictEqual([]);
+    expect(store.getState().sessionShapes).toStrictEqual([]);
+
+    // Navigating back should not resurrect old session shapes
+    store.getState().goToNext();
+    expect(store.getState().position).toStrictEqual([0]);
+    expect(store.getState().sessionShapes).toStrictEqual([]);
+});
+
+test("should replace brush color or toggle off same brush in setShapes", () => {
+    store.setState({ ...treeE4D5(), position: [0], sessionShapes: [] });
+    store.getState().setShapes([{ brush: "green", orig: "e4", dest: "d5" }]);
+    expect(store.getState().currentNode().shapes).toStrictEqual([
+        { brush: "green", orig: "e4", dest: "d5" },
+    ]);
+
+    // Different brush on same endpoints replaces brush
+    store.getState().setShapes([{ brush: "red", orig: "e4", dest: "d5" }]);
+    expect(store.getState().currentNode().shapes).toStrictEqual([
+        { brush: "red", orig: "e4", dest: "d5" },
+    ]);
+
+    // Same brush on same endpoints toggles it off
+    store.getState().setShapes([{ brush: "red", orig: "e4", dest: "d5" }]);
+    expect(store.getState().currentNode().shapes).toStrictEqual([]);
 });

@@ -67,6 +67,10 @@ export interface TreeStoreState extends TreeState {
     setShapes: (shapes: DrawShape[]) => void;
     setScore: (score: Score) => void;
 
+    sessionShapes: DrawShape[];
+    setSessionShapes: (shapes: DrawShape[]) => void;
+    clearSessionShapes: () => void;
+    undoShape: () => void;
     clearShapes: () => void;
 
     setFen: (fen: string) => void;
@@ -93,22 +97,66 @@ export interface TreeStoreState extends TreeState {
 export type TreeStore = ReturnType<typeof createTreeStore>;
 
 export const createTreeStore = (id?: string, initialTree?: TreeState) => {
-    const stateCreator: StateCreator<TreeStoreState> = (set, get) => ({
-        ...(initialTree ?? defaultTree()),
+    const positionKey = (position: number[]) => position.join(",");
 
-        currentNode: () => getNodeAtPath(get().root, get().position),
-        getNode: (path: number[]) => getNodeAtPath(get().root, path),
+    const stateCreator: StateCreator<TreeStoreState> = (baseSet, get) => {
+        const set: typeof baseSet = (partial, replace) => {
+            if (replace) {
+                baseSet(partial as never, replace as never);
+                return;
+            }
+            baseSet((prevState) => {
+                const nextPartial =
+                    typeof partial === "function" ? partial(prevState) : partial;
+                if (!nextPartial || nextPartial === prevState) {
+                    return nextPartial;
+                }
+                const nextPosition =
+                    "position" in nextPartial && nextPartial.position !== undefined
+                        ? nextPartial.position
+                        : prevState.position;
+                const nextRoot =
+                    "root" in nextPartial && nextPartial.root !== undefined
+                        ? nextPartial.root
+                        : prevState.root;
+                const nextSessionShapes =
+                    "sessionShapes" in nextPartial && nextPartial.sessionShapes !== undefined
+                        ? nextPartial.sessionShapes
+                        : prevState.sessionShapes;
+                if (
+                    nextSessionShapes.length > 0 &&
+                    (positionKey(nextPosition) !== positionKey(prevState.position) ||
+                        getNodeAtPath(nextRoot, nextPosition)?.fen !==
+                            getNodeAtPath(prevState.root, prevState.position)?.fen)
+                ) {
+                    return { ...nextPartial, sessionShapes: [] };
+                }
+                return nextPartial;
+            });
+        };
 
-        practicePath: null,
-        setPracticePath: (path) => set({ practicePath: path }),
+        return {
+            ...(initialTree ?? defaultTree()),
+
+            currentNode: () => getNodeAtPath(get().root, get().position),
+            getNode: (path: number[]) => getNodeAtPath(get().root, path),
+
+            practicePath: null,
+            setPracticePath: (path) => set({ practicePath: path }),
+
+            sessionShapes: [],
+            setSessionShapes: (shapes) =>
+                set({ sessionShapes: shapes.map((s) => ({ ...s })) }),
+            clearSessionShapes: () =>
+                set((state) => (state.sessionShapes.length > 0 ? { sessionShapes: [] } : state)),
 
         setState: (state) => {
-            set(() => state);
+            set(() => ({ ...state, sessionShapes: [] }));
         },
 
         reset: () =>
             set(() => {
-                return defaultTree();
+                return { ...defaultTree(), sessionShapes: [] };
             }),
 
         save: () => {
@@ -501,9 +549,28 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
             );
         },
 
+        undoShape: () =>
+            set(
+                produce((state) => {
+                    if (state.sessionShapes.length > 0) {
+                        state.sessionShapes.pop();
+                        return;
+                    }
+                    const node = getNodeAtPath(state.root, state.position);
+                    if (node && node.shapes.length > 0) {
+                        state.dirty = true;
+                        node.shapes.pop();
+                    }
+                }),
+            ),
+
         clearShapes: () =>
             set(
                 produce((state) => {
+                    if (state.sessionShapes.length > 0) {
+                        state.sessionShapes = [];
+                        return;
+                    }
                     const node = getNodeAtPath(state.root, state.position);
                     if (node && node.shapes.length > 0) {
                         state.dirty = true;
@@ -511,13 +578,15 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     }
                 }),
             ),
-    });
+        };
+    };
 
     if (id) {
         return createStore<TreeStoreState>()(
             persist(stateCreator, {
                 name: id,
-                storage: createDebouncedSessionStorage<TreeStoreState>(),
+                storage: createDebouncedSessionStorage<Partial<TreeStoreState>>(),
+                partialize: ({ sessionShapes: _sessionShapes, ...persisted }) => persisted,
             }),
         );
     }
@@ -685,7 +754,11 @@ function setShapes(state: TreeState, shapes: DrawShape[]) {
         const index = node.shapes.findIndex((s) => s.orig === shape.orig && s.dest === shape.dest);
 
         if (index !== -1) {
-            node.shapes.splice(index, 1);
+            if (node.shapes[index].brush === shape.brush) {
+                node.shapes.splice(index, 1);
+            } else {
+                node.shapes[index] = shape;
+            }
         } else {
             node.shapes.push(shape);
         }
