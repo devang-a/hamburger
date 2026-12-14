@@ -39,7 +39,7 @@ use tauri::{Emitter, Manager, Window};
 use tauri_plugin_log::{Target, TargetKind};
 
 use crate::ask_t3::{
-    ask_chess_coach, copy_prompt_for_t3, list_coach_providers, quick_stockfish_eval,
+    ask_chess_coach, copy_prompt_for_t3, get_spar_move, list_coach_providers, quick_stockfish_eval,
 };
 use crate::chess::{
     analyze_game, cancel_analysis, get_engine_config, get_engine_logs, kill_engine, kill_engines,
@@ -193,6 +193,7 @@ fn main() {
             clear_progress,
             get_sound_server_port,
             quick_stockfish_eval,
+            get_spar_move,
             list_coach_providers,
             ask_chess_coach,
             copy_prompt_for_t3

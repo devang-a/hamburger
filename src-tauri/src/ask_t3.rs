@@ -811,6 +811,139 @@ pub async fn quick_stockfish_eval(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn get_spar_move(
+    fen: String,
+    elo: u32,
+    movetime_ms: Option<u32>,
+) -> Result<Option<String>, Error> {
+    let start_pos = parse_chess_fen(&fen)?;
+    if start_pos.is_game_over() {
+        return Ok(None);
+    }
+
+    let binary = find_stockfish_binary().ok_or_else(|| {
+        Error::Io(Box::new(io::Error::new(
+            io::ErrorKind::NotFound,
+            "Local Stockfish binary not found (checked /opt/homebrew/bin/stockfish, /usr/local/bin/stockfish, PATH).",
+        )))
+    })?;
+
+    let canonical_fen = Fen::from_position(&start_pos, EnPassantMode::Legal).to_string();
+    let clamped_elo = elo.clamp(1320, 3190);
+    let clamped_ms = movetime_ms.unwrap_or(350).clamp(100, 3000);
+
+    let mut cmd = Command::new(&binary);
+    cmd.stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+
+    let mut child = cmd.spawn()?;
+    let mut stdin = child.stdin.take().ok_or(Error::NoStdin)?;
+    let stdout = child.stdout.take().ok_or(Error::NoStdout)?;
+
+    let mut reader = BufReader::new(stdout).lines();
+    let mut best_move_uci: Option<String> = None;
+
+    let run_result = tokio::time::timeout(Duration::from_secs(8), async {
+        stdin.write_all(b"uci\n").await?;
+        stdin.flush().await?;
+        while let Some(line) = reader.next_line().await? {
+            if line.trim() == "uciok" {
+                break;
+            }
+        }
+
+        let setup_cmds = format!(
+            "setoption name Threads value 1\nsetoption name Hash value 32\nsetoption name UCI_LimitStrength value true\nsetoption name UCI_Elo value {}\nisready\n",
+            clamped_elo
+        );
+        stdin.write_all(setup_cmds.as_bytes()).await?;
+        stdin.flush().await?;
+        while let Some(line) = reader.next_line().await? {
+            if line.trim() == "readyok" {
+                break;
+            }
+        }
+
+        let go_cmds = format!(
+            "position fen {}\ngo movetime {}\n",
+            canonical_fen, clamped_ms
+        );
+        stdin.write_all(go_cmds.as_bytes()).await?;
+        stdin.flush().await?;
+
+        while let Some(line) = reader.next_line().await? {
+            if let Some(rest) = line.strip_prefix("bestmove ") {
+                if let Some(token) = rest.split_whitespace().next() {
+                    if token != "(none)" {
+                        best_move_uci = Some(token.to_string());
+                    }
+                }
+                break;
+            }
+        }
+        Ok::<(), io::Error>(())
+    })
+    .await;
+
+    if matches!(run_result, Err(_) | Ok(Err(_))) {
+        drop(stdin);
+        drop(reader);
+        let _ = child.kill().await;
+    } else {
+        let _ = tokio::time::timeout(Duration::from_secs(1), async {
+            let _ = stdin.write_all(b"quit\n").await;
+            let _ = stdin.flush().await;
+        })
+        .await;
+        drop(stdin);
+        drop(reader);
+        if tokio::time::timeout(Duration::from_secs(1), child.wait())
+            .await
+            .is_err()
+        {
+            let _ = child.kill().await;
+        }
+    }
+
+    match run_result {
+        Err(_) => {
+            return Err(Error::Io(Box::new(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "Stockfish timed out while computing a spar move.",
+            ))));
+        }
+        Ok(Err(io_err)) => {
+            return Err(Error::Io(Box::new(io_err)));
+        }
+        Ok(Ok(())) => {}
+    }
+
+    let uci_str = best_move_uci.ok_or_else(|| {
+        Error::Io(Box::new(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "Stockfish exited without returning a bestmove.",
+        )))
+    })?;
+
+    let parsed = UciMove::from_ascii(uci_str.as_bytes()).map_err(|_| {
+        Error::Io(Box::new(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("Engine returned invalid UCI move: {}", uci_str),
+        )))
+    })?;
+    parsed.to_move(&start_pos).map_err(|_| {
+        Error::Io(Box::new(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("Engine returned illegal move for position: {}", uci_str),
+        )))
+    })?;
+    Ok(Some(uci_str))
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn list_coach_providers() -> Result<Vec<String>, Error> {
     let mut available = Vec::new();
     for id in ["agy", "claude", "codex"] {

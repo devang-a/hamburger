@@ -31,6 +31,7 @@ import {
   IconList,
   IconMinus,
   IconPlus,
+  IconRobot,
   IconSparkles,
 } from "@tabler/icons-react";
 import { INITIAL_FEN } from "chessops/fen";
@@ -74,10 +75,16 @@ function GameNotation({
   topBar,
   controls,
   onAskCoach,
+  sparActive,
+  onToggleSpar,
+  hidePositionNote,
 }: {
   topBar?: boolean;
   controls?: React.ReactNode;
   onAskCoach?: () => void;
+  sparActive?: boolean;
+  onToggleSpar?: () => void;
+  hidePositionNote?: boolean;
 }) {
   const store = useContext(TreeStateContext)!;
   const currentFen = useStore(store, (s) => s.currentNode().fen);
@@ -97,7 +104,7 @@ function GameNotation({
   const focusedView = Boolean(topBar && focusedViewValue);
   const colorScheme = useColorScheme();
 
-  const showDedicatedNote = Boolean(topBar && showComments);
+  const showDedicatedNote = Boolean(topBar && showComments && !hidePositionNote);
   const showInlineComments = Boolean(!topBar && showComments);
 
   useEffect(() => {
@@ -138,7 +145,13 @@ function GameNotation({
           </>
         )}
         <Stack h="100%" gap={0} style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
-          {topBar && <NotationHeader onAskCoach={onAskCoach} />}
+          {topBar && (
+            <NotationHeader
+              onAskCoach={onAskCoach}
+              sparActive={sparActive}
+              onToggleSpar={onToggleSpar}
+            />
+          )}
           <Box
             style={{
               flex: 1,
@@ -228,7 +241,15 @@ function GameNotation({
   );
 }
 
-function NotationHeader({ onAskCoach }: { onAskCoach?: () => void }) {
+function NotationHeader({
+  onAskCoach,
+  sparActive,
+  onToggleSpar,
+}: {
+  onAskCoach?: () => void;
+  sparActive?: boolean;
+  onToggleSpar?: () => void;
+}) {
   const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
   const root = useStore(store, (s) => s.root);
@@ -274,6 +295,25 @@ function NotationHeader({ onAskCoach }: { onAskCoach?: () => void }) {
           )}
         </Group>
         <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+          {onToggleSpar && (
+            <Tooltip
+              label={
+                sparActive
+                  ? "Exit Spar Mode (restores original repertoire cleanly)"
+                  : "Practice from this position against adaptive bot (random repertoire lines + Stockfish 19)"
+              }
+            >
+              <Button
+                size="compact-xs"
+                variant={sparActive ? "filled" : "light"}
+                color="teal"
+                leftSection={<IconRobot size="0.85rem" />}
+                onClick={onToggleSpar}
+              >
+                {sparActive ? "Spar ON" : "Spar"}
+              </Button>
+            </Tooltip>
+          )}
           {onAskCoach && (
             <Tooltip label="Ask in-app AI Chess Coach (Stockfish 19 + local AI CLI)">
               <Button

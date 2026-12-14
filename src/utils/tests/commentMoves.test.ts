@@ -61,7 +61,7 @@ function renderMarkdownWithMoves(
             );
           },
         },
-        rehypePlugins: [...commentRehypePlugins, createCommentMovesRehypePlugin(node, path)],
+        rehypePlugins: [...commentRehypePlugins, createCommentMovesRehypePlugin(node, path, root)],
       },
       text,
     ),
@@ -332,5 +332,111 @@ describe("commentMoves", () => {
     );
     expect(hostileHtml).not.toContain("onclick");
     expect(hostileHtml).not.toContain("<button");
+  });
+
+  test("links deep forward numbered moves and backward ancestor moves in full model games", () => {
+    const store = createTreeStore();
+    playMoves(store, [
+      "e4", "c5", "Nf3", "d6", "d4", "cxd4", "Nxd4", "Nf6",
+      "Nc3", "a6", "Be3", "e5", "Nb3", "Be6", "f3", "Be7",
+      "Qd2", "O-O", "O-O-O", "a5", "a4", "Nc6", "g4", "Nb4",
+    ]);
+
+    const root = store.getState().root;
+    // From Start (ply 0), 10...a5! (ply 20) and 12...Nb4! (ply 24) exceed the old 14-ply cap
+    const fromStart = resolveCommentMoveSegments(
+      "Watch 10...a5! followed by 12...Nb4!.",
+      root,
+      [],
+      root,
+    );
+    const startMoves = fromStart.filter((s) => s.type === "move");
+    expect(startMoves.map((m) => ({ text: m.text, len: m.targetPath.length }))).toEqual([
+      { text: "10...a5!", len: 20 },
+      { text: "12...Nb4!", len: 24 },
+    ]);
+
+    // From end of game (ply 24, 0 children), backward references on active path still link
+    const endPath = Array(24).fill(0);
+    const endNode = getNodeAtPath(root, endPath);
+    const fromEnd = resolveCommentMoveSegments(
+      "Takeaway: 10...a5! and 11...Nc6 set up 12...Nb4!.",
+      endNode,
+      endPath,
+      root,
+    );
+    const endMoves = fromEnd.filter((s) => s.type === "move");
+    expect(endMoves.map((m) => ({ text: m.text, len: m.targetPath.length }))).toEqual([
+      { text: "10...a5!", len: 20 },
+      { text: "11...Nc6", len: 22 },
+      { text: "12...Nb4!", len: 24 },
+    ]);
+  });
+
+  test("links direct sibling variations referenced in a move's own comment (studies)", () => {
+    const store = createTreeStore();
+    playMoves(store, ["e4", "c5", "Nf3", "d6"]);
+    // Add sibling variation 1...e5 2.Nf3 Nc6 from after 1.e4 (path [0])
+    playMoves(store, ["e5", "Nf3", "Nc6"], [0]);
+
+    const root = store.getState().root;
+    const afterC5Path = [0, 0];
+    const afterC5Node = getNodeAtPath(root, afterC5Path);
+
+    const segments = resolveCommentMoveSegments(
+      "Sicilian! (Compare 1...e5 2.Nf3 Nc6 for open games.)",
+      afterC5Node,
+      afterC5Path,
+      root,
+    );
+    const moves = segments.filter((s) => s.type === "move");
+    expect(moves.map((m) => ({ text: m.text, path: m.targetPath }))).toEqual([
+      { text: "1...e5", path: [0, 1] },
+      { text: "2.Nf3", path: [0, 1, 0] },
+      { text: "Nc6", path: [0, 1, 0, 0] },
+    ]);
+  });
+
+  test("backward ancestor mention does not hijack forward moves in a sideline and leaf Markdown links work", () => {
+    const store = createTreeStore();
+    // Mainline: 1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6
+    playMoves(store, ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6"]);
+    // Sideline from 2...Nc6 (path [0, 0, 0, 0]): 3.Bc4 Nf6
+    playMoves(store, ["Bc4", "Nf6"], [0, 0, 0, 0]);
+
+    const root = store.getState().root;
+    const afterBc4Path = [0, 0, 0, 0, 1];
+    const afterBc4Node = getNodeAtPath(root, afterBc4Path);
+
+    // Mentions ancestor 1...e5, then forward 3...Nf6 — must link 3...Nf6 inside the Bc4 sideline, NOT the Bb5 mainline!
+    const segments = resolveCommentMoveSegments(
+      "After 1...e5, Black develops with 3...Nf6.",
+      afterBc4Node,
+      afterBc4Path,
+      root,
+    );
+    const moves = segments.filter((s) => s.type === "move");
+    expect(moves).toEqual([
+      {
+        type: "move",
+        text: "1...e5",
+        san: "e5",
+        targetPath: [0, 0],
+        halfMoves: 2,
+      },
+      {
+        type: "move",
+        text: "3...Nf6",
+        san: "Nf6",
+        targetPath: [0, 0, 0, 0, 1, 0],
+        halfMoves: 6,
+      },
+    ]);
+
+    // Leaf node Markdown comment links backward ancestor move cleanly
+    const leafPath = [0, 0, 0, 0, 1, 0];
+    const leafHtml = renderMarkdownWithMoves("**Takeaway:** 3.Bc4 sets up the Italian.", root, leafPath);
+    expect(leafHtml).toContain('data-move-path="0,0,0,0,1"');
+    expect(leafHtml).toContain('data-move-label="3.Bc4"');
   });
 });

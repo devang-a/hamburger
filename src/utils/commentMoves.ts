@@ -1,6 +1,7 @@
 import type { TreeNode } from "@/utils/treeReducer";
 
 export const MAX_COMMENT_MOVE_BFS_DEPTH = 14;
+export const MAX_NUMBERED_COMMENT_MOVE_DEPTH = 200;
 export const MAX_COMMENT_MOVE_BFS_NODES = 2000;
 
 export const COMMENT_MOVE_PATH_ATTR = "data-move-path";
@@ -155,23 +156,36 @@ function findMatchesInSubtree(
       : maxDepth;
 
   const matches: MatchedNode[] = [];
-  const queue: Array<{ node: TreeNode; path: number[]; depth: number }> = [];
-  for (let i = 0; i < rootNode.children.length; i++) {
+  const queue: Array<{ node: TreeNode; parentIdx: number; childIdx: number; depth: number }> = [];
+  for (let i = 0; i < rootNode.children.length && queue.length < maxNodes; i++) {
     queue.push({
       node: rootNode.children[i],
-      path: [...rootPath, i],
+      parentIdx: -1,
+      childIdx: i,
       depth: 1,
     });
   }
 
+  const buildPath = (idx: number): number[] => {
+    const suffix: number[] = [];
+    let cur = idx;
+    while (cur >= 0) {
+      suffix.push(queue[cur].childIdx);
+      cur = queue[cur].parentIdx;
+    }
+    suffix.reverse();
+    return [...rootPath, ...suffix];
+  };
+
   let visited = 0;
   let head = 0;
   while (head < queue.length && visited < maxNodes) {
-    const item = queue[head++];
+    const itemIdx = head++;
+    const item = queue[itemIdx];
     visited++;
 
     if (nodeMatchesToken(item.node, token)) {
-      matches.push({ node: item.node, path: item.path });
+      matches.push({ node: item.node, path: buildPath(itemIdx) });
       if (matches.length >= maxMatches) {
         break;
       }
@@ -180,11 +194,12 @@ function findMatchesInSubtree(
       }
     }
 
-    if (item.depth < effectiveMaxDepth) {
-      for (let i = 0; i < item.node.children.length; i++) {
+    if (item.depth < effectiveMaxDepth && queue.length < maxNodes) {
+      for (let i = 0; i < item.node.children.length && queue.length < maxNodes; i++) {
         queue.push({
           node: item.node.children[i],
-          path: [...item.path, i],
+          parentIdx: itemIdx,
+          childIdx: i,
           depth: item.depth + 1,
         });
       }
@@ -229,12 +244,66 @@ function resolveBestChain(
   return bestChain;
 }
 
+function findMatchOnActivePath(
+  rootNode: TreeNode,
+  currentPath: number[],
+  token: ParsedMoveToken,
+): MatchedNode | null {
+  if (token.targetHalfMoves === null) {
+    return null;
+  }
+  let node = rootNode;
+  const path: number[] = [];
+  for (let i = 0; i < currentPath.length; i++) {
+    const idx = currentPath[i];
+    const child = node.children[idx];
+    if (!child) break;
+    path.push(idx);
+    node = child;
+    if (nodeMatchesToken(node, token)) {
+      return { node, path: [...path] };
+    }
+  }
+  return null;
+}
+
+function findParentSiblingMatches(
+  rootNode: TreeNode,
+  currentPath: number[],
+  token: ParsedMoveToken,
+): MatchedNode[] {
+  if (token.targetHalfMoves === null || currentPath.length === 0) {
+    return [];
+  }
+  let parent = rootNode;
+  const parentPath: number[] = [];
+  for (let i = 0; i < currentPath.length - 1; i++) {
+    const idx = currentPath[i];
+    const child = parent.children[idx];
+    if (!child) return [];
+    parentPath.push(idx);
+    parent = child;
+  }
+  const currentChildIdx = currentPath[currentPath.length - 1];
+  const matches: MatchedNode[] = [];
+  for (let i = 0; i < parent.children.length; i++) {
+    if (i === currentChildIdx) continue;
+    const sibling = parent.children[i];
+    if (nodeMatchesToken(sibling, token)) {
+      matches.push({ node: sibling, path: [...parentPath, i] });
+    }
+  }
+  return matches;
+}
+
 export function resolveCommentMoveSegments(
   text: string,
   currentNode: TreeNode,
   currentPath: number[],
+  rootNode?: TreeNode,
 ): CommentSegment[] {
-  if (!text || currentNode.children.length === 0) {
+  const hasRootMoves = Boolean(rootNode && rootNode.children.length > 0);
+  if (!text || (currentNode.children.length === 0 && !hasRootMoves)) {
     return text ? [{ type: "text", text }] : [];
   }
 
@@ -296,27 +365,50 @@ export function resolveCommentMoveSegments(
         continue;
       }
 
-      // Limit unnumbered standalone tokens to local depth so distant coincidental moves aren't linked.
+      // Limit unnumbered standalone tokens to local depth so distant coincidental moves aren't linked,
+      // while allowing explicitly numbered moves to resolve deep into full model games (bounded by BFS node cap).
       const searchDepth =
         token.targetHalfMoves !== null
-          ? MAX_COMMENT_MOVE_BFS_DEPTH
+          ? MAX_NUMBERED_COMMENT_MOVE_DEPTH
           : token.side !== null
             ? 6
             : 3;
 
       let candidates: MatchedNode[] = [];
       const contextAnchor = prevInRunMatched ?? lastMatched;
-
-      if (
-        contextAnchor &&
+      const canUseContextAnchor =
+        contextAnchor !== null &&
         ((token.targetHalfMoves !== null && token.targetHalfMoves > contextAnchor.node.halfMoves) ||
-          (token.targetHalfMoves === null && token.side !== null))
-      ) {
+          (token.targetHalfMoves === null && token.side !== null));
+
+      // If contextAnchor is an earlier ancestor and the token is forward relative to currentNode,
+      // prefer currentNode's subtree first so an ancestor mention never hijacks a sideline move.
+      const anchorIsBackwardForForwardToken =
+        contextAnchor !== null &&
+        contextAnchor.node.halfMoves < currentNode.halfMoves &&
+        (token.targetHalfMoves === null || token.targetHalfMoves > currentNode.halfMoves);
+
+      if (canUseContextAnchor && !anchorIsBackwardForForwardToken) {
         candidates = findMatchesInSubtree(contextAnchor.node, contextAnchor.path, token, searchDepth);
       }
 
       if (candidates.length === 0) {
         candidates = findMatchesInSubtree(currentNode, currentPath, token, searchDepth);
+      }
+
+      if (candidates.length === 0 && canUseContextAnchor && anchorIsBackwardForForwardToken) {
+        candidates = findMatchesInSubtree(contextAnchor.node, contextAnchor.path, token, searchDepth);
+      }
+
+      if (candidates.length === 0 && rootNode && token.targetHalfMoves !== null) {
+        if (token.targetHalfMoves === currentNode.halfMoves) {
+          candidates = findParentSiblingMatches(rootNode, currentPath, token);
+        } else if (token.targetHalfMoves < currentNode.halfMoves) {
+          const ancestorMatch = findMatchOnActivePath(rootNode, currentPath, token);
+          if (ancestorMatch) {
+            candidates = [ancestorMatch];
+          }
+        }
       }
 
       if (candidates.length === 0) {
@@ -427,13 +519,14 @@ function transformHastChildren(
   parent: { children: HastNode[] },
   currentNode: TreeNode,
   currentPath: number[],
+  rootNode?: TreeNode,
 ) {
   const nextChildren: HastNode[] = [];
   let changed = false;
 
   for (const child of parent.children) {
     if (child.type === "text" && "value" in child && typeof child.value === "string") {
-      const segments = resolveCommentMoveSegments(child.value, currentNode, currentPath);
+      const segments = resolveCommentMoveSegments(child.value, currentNode, currentPath, rootNode);
       if (segments.some((seg) => seg.type === "move")) {
         changed = true;
         for (const seg of segments) {
@@ -461,7 +554,7 @@ function transformHastChildren(
     if (child.type === "element" && "tagName" in child && "children" in child) {
       const el = child as HastElement;
       if (!SKIPPED_HAST_TAGS.has(el.tagName.toLowerCase()) && !isMathElement(el)) {
-        transformHastChildren(el, currentNode, currentPath);
+        transformHastChildren(el, currentNode, currentPath, rootNode);
       }
     }
     nextChildren.push(child);
@@ -472,11 +565,15 @@ function transformHastChildren(
   }
 }
 
-export function createCommentMovesRehypePlugin(currentNode: TreeNode, currentPath: number[]) {
+export function createCommentMovesRehypePlugin(
+  currentNode: TreeNode,
+  currentPath: number[],
+  rootNode?: TreeNode,
+) {
   return function commentMovesRehypePlugin() {
     return (tree: HastRoot) => {
-      if (currentNode.children.length === 0) return;
-      transformHastChildren(tree, currentNode, currentPath);
+      if (currentNode.children.length === 0 && !(rootNode && rootNode.children.length > 0)) return;
+      transformHastChildren(tree, currentNode, currentPath, rootNode);
     };
   };
 }

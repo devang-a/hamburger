@@ -616,6 +616,14 @@ export const currentCoachDraftAtom = tabValue(coachDraftFamily);
 export const coachLoadingFamily = atomFamily((_tab: string) => atom<boolean>(false));
 export const currentCoachLoadingAtom = tabValue(coachLoadingFamily);
 
+export const sparEloAtom = atomWithStorage<number>("spar-bot-elo", 1650);
+export const sparAdaptiveAtom = atomWithStorage<boolean>("spar-bot-adaptive", true);
+export const sparDeviationModeAtom = atomWithStorage<"book-first" | "realistic" | "pure-bot">(
+    "spar-bot-deviation-mode",
+    "realistic",
+);
+export const sparHideNotesAtom = atomWithStorage<boolean>("spar-bot-hide-notes", true);
+
 export const practiceAutoDifficultyAtom = atomWithStorage<"none" | "1" | "2" | "3" | "4">(
     "practice-auto-difficulty",
     "none",

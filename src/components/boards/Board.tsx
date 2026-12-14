@@ -79,6 +79,7 @@ interface ChessboardProps {
   whiteTime?: number;
   blackTime?: number;
   practicing?: boolean;
+  hideEval?: boolean;
   selectedPiece?: Piece | null;
   onMove?: (uci: string) => void;
   cgRef?: React.Ref<ChessgroundRef>;
@@ -94,6 +95,7 @@ function Board({
   whiteTime,
   blackTime,
   practicing,
+  hideEval,
   selectedPiece,
   onMove,
   cgRef,
@@ -170,7 +172,8 @@ function Board({
   useHotkeys(keyMap.CLEAR_SHAPES.keys, () => clearShapes());
   const currentTab = useAtomValue(currentTabAtom);
   const tabFile = getTabFile(currentTab);
-  const [evalOpen, setEvalOpen] = useAtom(currentEvalOpenAtom);
+  const [evalOpenAtomValue, setEvalOpen] = useAtom(currentEvalOpenAtom);
+  const evalOpen = evalOpenAtomValue && !hideEval;
 
   const [deck, setDeck] = useAtom(
     deckAtomFamily({
